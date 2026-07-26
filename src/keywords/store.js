@@ -10,6 +10,7 @@
 // La tabla kw_rankings es la que da las graficas de evolucion, igual que
 // `crawls` da la evolucion del score en las auditorias.
 import { db, tx } from '../db.js';
+import { readFileSync, existsSync } from 'node:fs';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS kw_projects (
@@ -218,4 +219,80 @@ export function saveIdeas(projectId, seed, ideas, origin = 'autocomplete') {
     }
   });
   return ideas.length;
+}
+
+// ---- Export / Import (portabilidad de datos entre computadores) ----
+// IMPORTANTE: NO incluye kw_settings (credenciales GSC/SerpApi/DataForSEO). Esas
+// se vuelven a configurar en cada equipo desde Conexiones. Solo viajan los datos
+// de trabajo: proyectos, keywords, historial de posiciones e ideas.
+
+export function exportData() {
+  return {
+    version: 1,
+    exported_at: now(),
+    projects: db.prepare('SELECT id, domain, country, language, source, created_at FROM kw_projects').all(),
+    keywords: db.prepare('SELECT id, project_id, term, volume, difficulty, cpc, intent, tracked, trend, created_at FROM kw_keywords').all(),
+    rankings: db.prepare('SELECT keyword_id, checked_at, position, url, clicks, impressions, ctr FROM kw_rankings').all(),
+    ideas: db.prepare('SELECT project_id, seed, term, origin, volume, discovered_at FROM kw_ideas').all(),
+  };
+}
+
+const setTrendByIdStmt = db.prepare('UPDATE kw_keywords SET trend = ? WHERE id = ?');
+const findKeywordStmt = db.prepare('SELECT id FROM kw_keywords WHERE project_id = ? AND term = ?');
+
+// Importa un export. Remapea los ids viejos a los del equipo actual (por
+// dominio y por termino), asi funciona aunque la BD destino ya tenga datos.
+export function importData(data) {
+  if (!data || !Array.isArray(data.projects)) throw new Error('Formato de datos invalido');
+  return tx(() => {
+    const projMap = new Map();
+    for (const p of data.projects) {
+      const np = getOrCreateProject({ domain: p.domain, country: p.country, language: p.language, source: p.source });
+      projMap.set(p.id, np.id);
+    }
+    const kwMap = new Map();
+    for (const k of data.keywords || []) {
+      const pid = projMap.get(k.project_id);
+      if (!pid) continue;
+      const term = k.term.trim().toLowerCase();
+      upsertKeywordStmt.run({
+        project_id: pid, term, volume: k.volume ?? null, difficulty: k.difficulty ?? null,
+        cpc: k.cpc ?? null, intent: k.intent ?? null, created_at: k.created_at || now(),
+      });
+      const row = findKeywordStmt.get(pid, term);
+      if (row) {
+        kwMap.set(k.id, row.id);
+        if (k.trend != null) setTrendByIdStmt.run(k.trend, row.id);
+      }
+    }
+    let rc = 0;
+    for (const r of data.rankings || []) {
+      const kid = kwMap.get(r.keyword_id);
+      if (!kid) continue;
+      deleteDayStmt.run(kid, r.checked_at); // un snapshot por dia (no duplica)
+      insertRankingStmt.run({
+        keyword_id: kid, checked_at: r.checked_at, position: r.position ?? null, url: r.url ?? null,
+        clicks: r.clicks ?? null, impressions: r.impressions ?? null, ctr: r.ctr ?? null,
+      });
+      rc++;
+    }
+    for (const it of data.ideas || []) {
+      insertIdeaStmt.run(projMap.get(it.project_id) ?? null, it.seed, it.term, it.origin, it.volume ?? null, it.discovered_at || now());
+    }
+    return { projects: projMap.size, keywords: kwMap.size, rankings: rc };
+  });
+}
+
+// Al arrancar en un equipo nuevo: si no hay proyectos y existe un archivo de
+// datos versionado en el repo, lo carga solo. Asi "clonar + npm start" ya trae todo.
+export function autoSeedIfEmpty(filePath) {
+  const count = db.prepare('SELECT COUNT(*) AS c FROM kw_projects').get().c;
+  if (count > 0) return { seeded: false, reason: 'ya hay datos' };
+  if (!existsSync(filePath)) return { seeded: false, reason: 'sin archivo de datos' };
+  try {
+    const r = importData(JSON.parse(readFileSync(filePath, 'utf8')));
+    return { seeded: true, ...r };
+  } catch (e) {
+    return { seeded: false, reason: e.message };
+  }
 }

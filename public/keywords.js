@@ -59,6 +59,30 @@ async function kwInit() {
     const conn = $('#btn-open-connections');
     if (conn) conn.insertAdjacentElement('afterend', b); else sideKw.prepend(b);
   }
+  // Botones de respaldo de datos (exportar / importar entre computadores).
+  if (sideKw && !$('#btn-export-data')) {
+    const exp = document.createElement('button');
+    exp.id = 'btn-export-data';
+    exp.className = 'btn secondary';
+    exp.style.cssText = 'font-size:12px;padding:8px';
+    exp.textContent = '⬇ Exportar datos (backup)';
+    exp.addEventListener('click', () => window.open('/api/kw/export', '_blank'));
+
+    const imp = document.createElement('button');
+    imp.id = 'btn-import-data';
+    imp.className = 'btn secondary';
+    imp.style.cssText = 'font-size:12px;padding:8px';
+    imp.textContent = '⬆ Importar datos (backup)';
+    const file = document.createElement('input');
+    file.type = 'file'; file.accept = 'application/json'; file.style.display = 'none';
+    file.addEventListener('change', importDataFile);
+    imp.addEventListener('click', () => file.click());
+
+    const anchor = $('#btn-import-gsc') || $('#btn-open-connections');
+    if (anchor) { anchor.insertAdjacentElement('afterend', imp); anchor.insertAdjacentElement('afterend', exp); }
+    else { sideKw.prepend(imp); sideKw.prepend(exp); }
+    sideKw.appendChild(file);
+  }
   // Preselecciona la fuente segun lo que este configurado.
   if (!kwState.sources.gsc) $('#kw-source').value = kwState.sources.dataforseo ? 'dataforseo' : (kwState.sources.serpapi ? 'serpapi' : 'manual');
 }
@@ -427,6 +451,23 @@ function positionChart(history) {
     <polyline points="${line}" fill="none" stroke="#3b82f6" stroke-width="2.5"/>
     ${dots}${labels}
   </svg>`;
+}
+
+// ---------- Importar datos desde un archivo de backup ----------
+async function importDataFile(e) {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const r = await api('/kw/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    if (r.error) return alert('No se pudo importar: ' + r.error);
+    await kwLoadProjects();
+    if (kwState.projectId) await openProject(kwState.projectId);
+    alert(`Importado: ${r.projects} proyecto(s), ${r.keywords} keyword(s), ${r.rankings} snapshot(s).`);
+  } catch (err) {
+    alert('Archivo invalido: ' + err.message);
+  }
 }
 
 // ---------- Importar propiedades de GSC ----------

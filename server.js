@@ -3,6 +3,7 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { runCrawl } from './src/crawler.js';
 import * as q from './src/queries.js';
 import * as kw from './src/keywords/store.js';
@@ -27,8 +28,12 @@ process.on('uncaughtException', (err) => {
   console.error('[uncaughtException]', err && err.stack ? err.stack : err);
 });
 
-app.use(express.json());
+app.use(express.json({ limit: '80mb' })); // export de keywords puede ser varios MB
 app.use(express.static(join(__dirname, 'public')));
+
+// Archivo de datos versionado (proyectos/keywords/historial, SIN credenciales).
+// Se sube al repo; al clonar en otro equipo se carga solo si la BD esta vacia.
+const SEED_FILE = join(__dirname, 'seed', 'keywords-export.json');
 
 // Estado en memoria de auditorias en curso, para el streaming de progreso.
 const running = new Map(); // jobId -> { progress, done, error, crawlId }
@@ -203,6 +208,36 @@ app.get('/api/kw/gsc/properties', async (req, res) => {
   }
 });
 
+// --- Export / Import de datos (portabilidad entre computadores) ---
+
+// Descarga un JSON con proyectos/keywords/historial/ideas (SIN credenciales).
+app.get('/api/kw/export', (req, res) => {
+  res.setHeader('Content-Disposition', 'attachment; filename="keywords-export.json"');
+  res.json(kw.exportData());
+});
+
+// Carga datos desde un JSON exportado (los fusiona con lo que ya haya).
+app.post('/api/kw/import', (req, res) => {
+  try {
+    res.json(kw.importData(req.body));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// Guarda el export dentro del repo (seed/keywords-export.json) para versionarlo
+// y que al clonar en otro equipo se cargue solo.
+app.post('/api/kw/export/save', (req, res) => {
+  try {
+    mkdirSync(dirname(SEED_FILE), { recursive: true });
+    const data = kw.exportData();
+    writeFileSync(SEED_FILE, JSON.stringify(data, null, 2), 'utf8');
+    res.json({ ok: true, path: SEED_FILE, projects: data.projects.length, keywords: data.keywords.length, rankings: data.rankings.length });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Proyectos de seguimiento (dominio + pais + idioma).
 app.get('/api/kw/projects', (req, res) => res.json(kw.listProjects()));
 app.post('/api/kw/projects', (req, res) => {
@@ -288,6 +323,10 @@ app.post('/api/kw/projects/:id/trends', async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
+
+// En un equipo nuevo (BD vacia), carga los datos versionados del repo.
+const seed = kw.autoSeedIfEmpty(SEED_FILE);
+if (seed.seeded) console.log(`  Datos cargados del repo: ${seed.projects} proyecto(s), ${seed.keywords} keyword(s), ${seed.rankings} snapshot(s).`);
 
 app.listen(PORT, () => {
   console.log(`\n  SEO Audit corriendo en http://localhost:${PORT}\n`);
