@@ -1,0 +1,28 @@
+# Dependencias (se reinstalan con `npm install`)
+node_modules/
+
+# Base de datos local: contiene credenciales (GSC/SerpApi/DataForSEO) y datos
+# privados de Search Console. NUNCA subir.
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Variables de entorno / secretos
+.env
+.env.*
+
+# Credenciales de cuentas de servicio (por si se guardan como archivo)
+*service-account*.json
+gsc-credentials*.json
+
+# Config local del entorno
+.claude/
+
+# Logs y temporales
+*.log
+npm-debug.log*
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

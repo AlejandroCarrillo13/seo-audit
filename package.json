@@ -1,0 +1,16 @@
+{
+  "name": "seo-audit",
+  "version": "1.0.0",
+  "description": "Herramienta de auditoria SEO tipo Screaming Frog / Semrush con historial y seguimiento",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "express": "^4.21.2",
+    "googleapis": "^173.0.0",
+    "puppeteer": "^25.3.0"
+  }
+}

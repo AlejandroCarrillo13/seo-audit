@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEO Audit · Auditoria e historial SEO</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">🔍</div>
+        <div>SEO Audit<small>historial &amp; seguimiento</small></div>
+      </div>
+
+      <div class="view-nav">
+        <button class="vnav active" data-view="audit">🔍 Auditorias</button>
+        <button class="vnav" data-view="kw">🔑 Keywords</button>
+      </div>
+
+      <!-- Panel lateral: Auditorias -->
+      <div id="side-audit" class="side-panel">
+        <div class="new-audit">
+          <h3>Nueva auditoria</h3>
+          <div class="field">
+            <label>URL del sitio</label>
+            <input id="in-url" type="text" placeholder="https://ejemplo.com" />
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>Max paginas</label>
+              <input id="in-max" type="number" value="100" min="1" max="2000" />
+            </div>
+            <div class="field">
+              <label>Profundidad</label>
+              <input id="in-depth" type="number" value="10" min="1" max="50" />
+            </div>
+          </div>
+          <label class="check"><input id="in-ext" type="checkbox" /> Verificar enlaces externos (mas lento)</label>
+          <label class="check"><input id="in-render" type="checkbox" /> Renderizar JS + Core Web Vitals (SPAs/carrito, mas lento)</label>
+          <div style="height:10px"></div>
+          <button id="btn-audit" class="btn">Auditar sitio</button>
+        </div>
+
+        <div class="sites-list">
+          <h3>Sitios auditados</h3>
+          <div id="sites"></div>
+        </div>
+      </div>
+
+      <!-- Panel lateral: Keywords -->
+      <div id="side-kw" class="side-panel hidden">
+        <div class="new-audit">
+          <h3>Nuevo proyecto de keywords</h3>
+          <div class="field">
+            <label>Dominio</label>
+            <input id="kw-domain" type="text" placeholder="stylehub.com" />
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>Pais</label>
+              <input id="kw-country" type="text" value="co" maxlength="2" />
+            </div>
+            <div class="field">
+              <label>Idioma</label>
+              <input id="kw-language" type="text" value="es" maxlength="2" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Fuente de posiciones</label>
+            <select id="kw-source">
+              <option value="gsc">Google Search Console</option>
+              <option value="dataforseo">DataForSEO (pago)</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+          <button id="btn-kw-project" class="btn">Crear proyecto</button>
+        </div>
+
+        <div class="sites-list">
+          <h3>Proyectos</h3>
+          <div id="kw-projects"></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <div class="empty">
+        <div class="big">🔍</div>
+        <div>Ingresa una URL y ejecuta tu primera auditoria SEO.</div>
+        <div class="muted" style="margin-top:8px">El historial de cada sitio queda guardado para seguimiento.</div>
+      </div>
+    </main>
+
+    <main class="main hidden" id="main-kw">
+      <div class="empty">
+        <div class="big">🔑</div>
+        <div>Crea un proyecto de keywords para empezar el seguimiento.</div>
+        <div class="muted" style="margin-top:8px">Descubre ideas gratis con autocomplete y sigue posiciones con Search Console.</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Overlay de progreso -->
+  <div class="overlay" id="overlay">
+    <div class="progress-box">
+      <h2><span class="spinner"></span> Auditando sitio</h2>
+      <div class="phase" id="prog-phase">Iniciando...</div>
+      <div class="bar"><div id="prog-bar"></div></div>
+      <div class="cururl" id="prog-url"></div>
+    </div>
+  </div>
+
+  <!-- Modal detalle de pagina -->
+  <div class="modal" id="modal">
+    <div class="modal-panel" id="modal-panel">
+      <span class="close-x" id="modal-close">&times;</span>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script src="keywords.js"></script>
+</body>
+</html>
